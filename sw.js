@@ -10,7 +10,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   await cache.addAll(CORE);
   await Promise.all(LIBRARIES.map(async url=>{
     try{
-      const request=new Request(url,{mode:'no-cors'});
+      const request=new Request(url,{mode:url.endsWith('.css')?'cors':'no-cors'});
       const response=await fetch(request);
       if(response.ok||response.type==='opaque')await cache.put(request,response);
     }catch(error){/* If offline now, first later online visit can fill the cache. */}
