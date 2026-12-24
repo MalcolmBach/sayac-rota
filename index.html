@@ -161,7 +161,7 @@ const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmt=d=>d?new Date(d).toLocaleDateString('tr-TR',{day:'2-digit',month:'short',year:'numeric'}):'—';
 const time=d=>d?new Date(d).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'—';
-let sb=null,user=null,profile=null,addresses=[],routeFiles=[],profiles=[],workSessions=[],calendarMonth=new Date(),calendarSelectedDate=today(),selectedAddress=null,selectedChat=null,leafletMap=null,markerLayer=null,chatChannel=null,ocrPhotoFiles=[],excelBook=null,excelMatrix=[],excelHeaders=[],presenceTimer=null;
+let sb=null,user=null,profile=null,addresses=[],routeFiles=[],profiles=[],workSessions=[],calendarMonth=new Date(),calendarSelectedDate=today(),selectedAddress=null,selectedChat=null,leafletMap=null,markerLayer=null,chatChannel=null,ocrPhotoFiles=[],excelBook=null,excelMatrix=[],excelHeaders=[],presenceTimer=null,recoveryMode=location.hash.includes('type=recovery');
 function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.add('hidden'),2800)}
 function msg(id,text,type=''){const el=$(id);el.textContent=text;el.className='auth-message '+type}
 function showAuth(which){['loginPanel','forgotPanel','resetPanel'].forEach(id=>$(id).classList.toggle('hidden',id!==which));$('authShell').classList.remove('hidden');$('appShell').classList.add('hidden')}
@@ -185,7 +185,7 @@ $('tabLogin').onclick=()=>{ $('tabLogin').classList.add('active');$('tabSignup')
 $('tabSignup').onclick=()=>{ $('tabSignup').classList.add('active');$('tabLogin').classList.remove('active');$('loginFields').classList.add('hidden');$('signupFields').classList.remove('hidden');msg('authMessage','')};
 $('forgotOpen').onclick=()=>showAuth('forgotPanel');$('backLogin').onclick=()=>showAuth('loginPanel');
 $('sendRecovery').onclick=async()=>{if(!sb)return;const email=$('recoverEmail').value.trim();if(!email){msg('recoveryMessage','Gmail adresini yaz.','error');return}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});msg('recoveryMessage',error?error.message:'Adres kayıtlıysa şifre yenileme bağlantısı gönderildi.','ok')};
-$('saveNewPassword').onclick=async()=>{const a=$('newPassword').value,b=$('newPassword2').value;if(a.length<8||a!==b){msg('resetMessage','Şifreler aynı olmalı ve en az 8 karakter içermeli.','error');return}const {error}=await sb.auth.updateUser({password:a});if(error)msg('resetMessage',error.message,'error');else{msg('resetMessage','Şifren güncellendi.','ok');setTimeout(()=>showAuth('loginPanel'),1200)}};
+$('saveNewPassword').onclick=async()=>{const a=$('newPassword').value,b=$('newPassword2').value;if(a.length<8||a!==b){msg('resetMessage','Şifreler aynı olmalı ve en az 8 karakter içermeli.','error');return}const {error}=await sb.auth.updateUser({password:a});if(error)msg('resetMessage',error.message,'error');else{msg('resetMessage','Şifren güncellendi.','ok');await sb.auth.signOut();history.replaceState(null,'',location.pathname);recoveryMode=false;setTimeout(()=>showAuth('loginPanel'),900)}};
 $('signupBtn').onclick=async()=>{
  if(!sb)return;const username=$('signupUsername').value.trim().toLowerCase(),display_name=$('signupName').value.trim(),email=$('signupEmail').value.trim(),password=$('signupPassword').value,password2=$('signupPassword2').value;
  if(!/^[a-z0-9_.-]{3,24}$/.test(username)){msg('authMessage','Kullanıcı adı 3–24 karakter olmalı; İngilizce harf, rakam, nokta, tire veya alt çizgi kullan.','error');return}
@@ -209,11 +209,11 @@ $('loginBtn').onclick=async()=>{
 };
 if(sb){
  sb.auth.onAuthStateChange((event,session)=>{
-  if(event==='PASSWORD_RECOVERY'){showAuth('resetPanel');return}
+  if(event==='PASSWORD_RECOVERY'||recoveryMode){recoveryMode=true;showAuth('resetPanel');return}
   if(session?.user){user=session.user;setTimeout(()=>enterApp(),0)}
   else if(event==='SIGNED_OUT'){user=null;profile=null;showAuth('loginPanel')}
  });
- sb.auth.getSession().then(({data})=>{if(data.session){user=data.session.user;enterApp()}});
+ sb.auth.getSession().then(({data})=>{if(data.session&&!recoveryMode){user=data.session.user;enterApp()}else if(recoveryMode){showAuth('resetPanel')}});
 }
 $('logoutBtn').onclick=async()=>{await sb.auth.signOut();user=null;showAuth('loginPanel')};
 function switchPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='map')setTimeout(renderMap,100);if(page==='calendar')renderCalendar();if(page==='messages')loadChatUsers();if(page==='profile')fillProfile();window.scrollTo(0,0)}
@@ -300,7 +300,7 @@ async function loadMessages(){if(!selectedChat)return;$('chatTitle').textContent
 $('sendMessage').onclick=async()=>{if(!selectedChat)return;const body=$('chatInput').value.trim();if(!body)return;const {error}=await sb.from('messages').insert({sender_id:user.id,recipient_id:selectedChat.id,body});if(error){toast(error.message);return}$('chatInput').value='';await loadMessages()};
 $('chatInput').onkeydown=e=>{if(e.key==='Enter')$('sendMessage').click()};
 function subscribeMessages(){if(chatChannel)sb.removeChannel(chatChannel);chatChannel=sb.channel('direct-messages-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},payload=>{const m=payload.new;if(selectedChat&&(m.sender_id===selectedChat.id||m.recipient_id===selectedChat.id))loadMessages();}).subscribe()}
-function startPresence(){clearInterval(presenceTimer);const send=async()=>{if(profile?.show_online)await sb.from('profiles').update({last_seen_at:new Date().toISOString()}).eq('id',user.id)};send();presenceTimer=setInterval(send,45000);document.addEventListener('visibilitychange',()=>{if(document.hidden&&profile?.show_online)sb.from('profiles').update({last_seen_at:new Date().toISOString()}).eq('id',user.id)})}
+function startPresence(){clearInterval(presenceTimer);const send=async()=>{if(profile?.show_online)await sb.from('profiles').update({last_seen_at:new Date().toISOString()}).eq('id',user.id)};send();presenceTimer=setInterval(async()=>{await send();await loadProfiles()},45000);document.addEventListener('visibilitychange',()=>{if(document.hidden&&profile?.show_online)sb.from('profiles').update({last_seen_at:new Date().toISOString()}).eq('id',user.id)})}
 function fillProfile(){if(!profile)return;$('profileUsername').value=profile.username;$('profileDisplayName').value=profile.display_name||'';$('profileEmail').value=user.email||'';$('showOnline').checked=profile.show_online;$('profileMap').value=profile.preferred_map||'osm';$('mapProvider').value=profile.preferred_map||'osm'}
 $('saveProfile').onclick=async()=>{const {error}=await sb.from('profiles').update({display_name:$('profileDisplayName').value.trim()}).eq('id',user.id);if(error)toast(error.message);else{profile.display_name=$('profileDisplayName').value.trim();$('topGreeting').textContent='Merhaba, '+profile.display_name;toast('Profil güncellendi.')}};
 $('savePreferences').onclick=async()=>{const patch={show_online:$('showOnline').checked,preferred_map:$('profileMap').value,last_seen_at:new Date().toISOString()};const {error}=await sb.from('profiles').update(patch).eq('id',user.id);if(error)toast(error.message);else{Object.assign(profile,patch);$('mapProvider').value=patch.preferred_map;await loadProfiles();toast('Tercihler kaydedildi.')}};
