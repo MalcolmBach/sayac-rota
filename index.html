@@ -143,6 +143,7 @@
 </section>
 <div id="addressModal" class="modal hidden"><div class="modal-card"><div class="modal-head"><h2 id="detailTitle">Adres ayrıntısı</h2><button class="btn ghost" id="closeDetail">Kapat</button></div><div id="detailBody"></div></div></div>
 <div id="toast" class="toast hidden"></div>
+<script src="./supabase-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -153,7 +154,7 @@ const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmt=d=>d?new Date(d).toLocaleDateString('tr-TR',{day:'2-digit',month:'short',year:'numeric'}):'—';
 const time=d=>d?new Date(d).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'—';
-let sb=null,user=null,profile=null,addresses=[],routeFiles=[],profiles=[],selectedAddress=null,selectedChat=null,leafletMap=null,markerLayer=null,chatChannel=null,ocrPhotoFiles=[],excelBook=null,excelMatrix=[],excelHeaders=[],presenceTimer=null;
+let sb=null,user=null,profile=null,addresses=[],routeFiles=[],profiles=[],workSessions=[],selectedAddress=null,selectedChat=null,leafletMap=null,markerLayer=null,chatChannel=null,ocrPhotoFiles=[],excelBook=null,excelMatrix=[],excelHeaders=[],presenceTimer=null;
 function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.add('hidden'),2800)}
 function msg(id,text,type=''){const el=$(id);el.textContent=text;el.className='auth-message '+type}
 function showAuth(which){['loginPanel','forgotPanel','resetPanel'].forEach(id=>$(id).classList.toggle('hidden',id!==which));$('authShell').classList.remove('hidden');$('appShell').classList.add('hidden')}
@@ -216,20 +217,20 @@ async function enterApp(){
  const {data:p,error}=await sb.from('profiles').select('*').eq('id',user.id).single();
  if(error){toast('Profil bilgisi alınamadı: '+error.message);return}profile=p;
  $('topUsername').textContent=profile.username;$('topGreeting').textContent='Merhaba, '+(profile.display_name||profile.username);$('topAvatar').textContent=(profile.display_name||profile.username||'R').slice(0,1).toLocaleUpperCase('tr');
- await Promise.all([loadAddresses(),loadProfiles(),loadRouteFiles()]);
+ await Promise.all([loadAddresses(),loadProfiles(),loadRouteFiles(),loadWorkSessions()]);
  $('workDate').value=today();$('mapDate').value=today();$('ocrWorkDate').value=today();$('manualDate').value=today();
  startPresence();subscribeMessages();renderHome();fillProfile();switchPage('home');
 }
 async function loadAddresses(){const {data,error}=await sb.from('addresses').select('*').order('created_at',{ascending:false}).limit(2000);if(error){toast('Adresler yüklenemedi: '+error.message);return}addresses=data||[];renderHome();renderAddresses();if($('page-map').classList.contains('active'))renderMap()}
 async function loadProfiles(){const {data,error}=await sb.from('profiles').select('id,username,display_name,avatar_path,show_online,last_seen_at,preferred_map').order('username');if(!error){profiles=(data||[]).filter(p=>p.id!==user.id);renderChatUsers()}}
 async function loadRouteFiles(){const {data,error}=await sb.from('route_files').select('*').order('created_at',{ascending:false}).limit(500);if(!error)routeFiles=data||[]}
-function renderHome(){const items=addresses.filter(a=>a.work_date===($('workDate').value||today()));$('countAddresses').textContent=addresses.length;$('countPending').textContent=addresses.filter(a=>a.status==='Bekliyor').length;$('countDone').textContent=addresses.filter(a=>a.status!=='Bekliyor').length;$('countFiles').textContent=routeFiles.length;$('recentAddresses').innerHTML=addresses.slice(0,7).map(addressRow).join('')||'<div class="muted small">Henüz adres eklenmemiş.</div>';const day=items.filter(x=>x.visit_started_at);$('workLabel').textContent=day.length?'Bugün '+day.length+' adreste ziyaret kaydı var.':'Bu gün için henüz saat kaydı yok.'}
+function renderHome(){const items=addresses.filter(a=>a.work_date===($('workDate').value||today()));$('countAddresses').textContent=addresses.length;$('countPending').textContent=addresses.filter(a=>a.status==='Bekliyor').length;$('countDone').textContent=addresses.filter(a=>a.status!=='Bekliyor').length;$('countFiles').textContent=routeFiles.length;$('recentAddresses').innerHTML=addresses.slice(0,7).map(addressRow).join('')||'<div class="muted small">Henüz adres eklenmemiş.</div>';const day=workSessions.find(x=>x.work_date===($('workDate').value||today()));$('workLabel').textContent=day?.start_at?'Başlangıç '+time(day.start_at)+' · '+(day.end_at?'Bitiş '+time(day.end_at):'Devam ediyor'):'Bu gün için henüz saat kaydı yok.'}
 function addressRow(a){return '<div class="list-row"><div><strong>'+esc((a.neighborhood?a.neighborhood+' · ':'')+a.address_text)+'</strong><div class="sub">'+esc(a.work_date)+' · '+esc(a.status)+' · '+esc(a.meter_no||'')+'</div></div><button class="btn ghost" data-detail="'+a.id+'">Aç</button></div>'}
 function renderAddresses(){const q=($('addressSearch').value||'').toLocaleLowerCase('tr');const filtered=addresses.filter(a=>(a.address_text+' '+a.neighborhood+' '+(a.meter_no||'')).toLocaleLowerCase('tr').includes(q));$('allAddresses').innerHTML=filtered.map(addressRow).join('')||'<div class="muted small">Adres bulunamadı.</div>'}
 $('addressSearch').oninput=renderAddresses;
 $('workDate').onchange=renderHome;
-$('startWork').onclick=()=>saveWorkStamp('visit_started_at');$('endWork').onclick=()=>saveWorkStamp('visit_ended_at');
-async function saveWorkStamp(field){const date=$('workDate').value||today();let row=await sb.from('work_sessions').select('*').eq('user_id',user.id).eq('work_date',date).maybeSingle();if(row.error){toast(row.error.message);return}const payload={user_id:user.id,work_date:date,[field]:new Date().toISOString()};const {error}=await sb.from('work_sessions').upsert({...row.data,...payload},{onConflict:'user_id,work_date'});if(error)toast(error.message);else toast(field==='visit_started_at'?'Başlangıç saati kaydedildi.':'Bitiş saati kaydedildi.')}
+$('startWork').onclick=()=>saveWorkStamp('start_at');$('endWork').onclick=()=>saveWorkStamp('end_at');
+async function loadWorkSessions(){const {data,error}=await sb.from('work_sessions').select('*').order('work_date',{ascending:false}).limit(400);if(!error)workSessions=data||[];renderHome()}\nasync function saveWorkStamp(field){const date=$('workDate').value||today();const existing=workSessions.find(x=>x.work_date===date)||{};const payload={user_id:user.id,work_date:date,...existing,[field]:new Date().toISOString()};const {error}=await sb.from('work_sessions').upsert(payload,{onConflict:'user_id,work_date'});if(error)toast(error.message);else{await loadWorkSessions();toast(field==='start_at'?'Başlangıç saati kaydedildi.':'Bitiş saati kaydedildi.')}}
 
 // The user's workday timestamps are private and kept separately from address visits.
 async function renderMap(){
