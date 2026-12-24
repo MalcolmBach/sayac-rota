@@ -284,6 +284,12 @@ on public.messages for update to authenticated
 using (recipient_id = auth.uid())
 with check (recipient_id = auth.uid());
 
+-- Remove anonymous access explicitly; authenticated access is granted below.
+revoke all on public.profiles, public.private_profiles, public.route_files, public.work_sessions,
+  public.addresses, public.address_shares, public.address_notes, public.messages from anon;
+revoke all on function public.is_admin() from public, anon;
+revoke all on function public.can_access_address(uuid) from public, anon;
+
 -- Prevent normal users from changing role or email/account metadata via a broad update.
 revoke all on public.profiles from anon;
 grant select on public.profiles to authenticated;
