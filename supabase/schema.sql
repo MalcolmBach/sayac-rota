@@ -27,6 +27,7 @@ create table if not exists public.route_files (
   name text not null,
   work_date date not null,
   source_name text,
+  source_photo_path text,
   address_count integer not null default 0,
   created_at timestamptz not null default now()
 );
@@ -312,6 +313,26 @@ drop policy if exists "users delete own address photos" on storage.objects;
 create policy "users delete own address photos"
 on storage.objects for delete to authenticated
 using (bucket_id = 'address-photos' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+
+-- Private source-photo bucket used for photos containing several addresses.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('route-uploads', 'route-uploads', false, 15728640, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = false, file_size_limit = 15728640;
+
+drop policy if exists "route uploads owner read" on storage.objects;
+create policy "route uploads owner read"
+on storage.objects for select to authenticated
+using (bucket_id = 'route-uploads' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+
+drop policy if exists "route uploads owner insert" on storage.objects;
+create policy "route uploads owner insert"
+on storage.objects for insert to authenticated
+with check (bucket_id = 'route-uploads' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "route uploads owner delete" on storage.objects;
+create policy "route uploads owner delete"
+on storage.objects for delete to authenticated
+using (bucket_id = 'route-uploads' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
 
 -- Make direct messages available to Supabase Realtime, if not already published.
 do $$
