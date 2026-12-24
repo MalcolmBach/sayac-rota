@@ -110,7 +110,7 @@
   <div class="panel"><div class="between"><h2>Son adres kayıtlarım</h2><button class="link-btn" data-go="addresses">Tüm adresler</button></div><div id="recentAddresses" class="list"></div></div>
 </section>
 <section class="page" id="page-map">
-  <div class="page-head"><div><h1>Harita</h1><p>Kendi kayıtların ve seninle özellikle paylaşılmış adresler.</p></div><div class="row"><select id="mapProvider" style="padding:10px;border:1px solid var(--line);border-radius:10px"><option value="osm">OpenStreetMap</option><option value="google">Google Maps ile aç</option><option value="yandex">Yandex Maps ile aç</option></select><input type="date" id="mapDate" style="padding:10px;border:1px solid var(--line);border-radius:10px"></div></div>
+  <div class="page-head"><div><h1>Harita</h1><p>Kendi kayıtların ve seninle özellikle paylaşılmış adresler.</p></div><div class="row"><select id="mapProvider" style="padding:10px;border:1px solid var(--line);border-radius:10px"><option value="osm">OpenStreetMap</option><option value="google">Google Maps ile aç</option><option value="yandex">Yandex Maps ile aç</option></select><input type="date" id="mapDate" style="padding:10px;border:1px solid var(--line);border-radius:10px"><button class="btn ghost" id="geocodeBtn">Adreslerden konum bul</button></div></div><div class="notice warn" style="margin-bottom:12px">Konum arama özelliği, seçtiğin adres metinlerini OpenStreetMap Nominatim servisine gönderir. Yalnızca veri paylaşımına izin veriyorsan kullan.</div>
   <div class="map-layout"><div class="panel"><div class="between"><h2>Adres haritası</h2><span class="pill" id="mapCount">0 konum</span></div><div id="mapCanvas" class="map-box"></div><div class="small muted" style="margin-top:9px">Harita üzerinde işaretlenmesi için adreste koordinat bulunmalıdır. Navigasyon seçtiğin harita uygulamasında açılır.</div></div><div class="panel"><h2>Günün adresleri</h2><div id="mapAddressList" class="address-list"></div></div></div>
 </section>
 <section class="page" id="page-addresses">
@@ -257,6 +257,25 @@ function renderMap(){
 }
 $('mapDate').onchange=renderMap;
 $('mapProvider').onchange=async()=>{if(profile){await sb.from('profiles').update({preferred_map:$('mapProvider').value}).eq('id',user.id);profile.preferred_map=$('mapProvider').value}};
+async function geocodeMissing(){
+ const date=$('mapDate').value||today();
+ const missing=addresses.filter(a=>a.work_date===date&&a.owner_id===user.id&&(a.latitude===null||a.longitude===null));
+ if(!missing.length){toast('Konumu eksik, sana ait adres bulunamadı.');return}
+ if(!confirm(missing.length+' adresin mahalle ve açık adres bilgisi OpenStreetMap Nominatim servisine gönderilecek. Bu adreslerin bu servise gönderilmesini onaylıyor musun?'))return;
+ const btn=$('geocodeBtn');btn.disabled=true;let done=0,found=0;
+ for(const a of missing){
+  try{
+   const query=[a.address_text,a.neighborhood,'Türkiye'].filter(Boolean).join(', ');
+   const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=tr&q='+encodeURIComponent(query);
+   const response=await fetch(url,{headers:{'Accept':'application/json'}});
+   if(response.ok){const results=await response.json();if(results[0]){const {error}=await sb.from('addresses').update({latitude:Number(results[0].lat),longitude:Number(results[0].lon),updated_at:new Date().toISOString()}).eq('id',a.id);if(!error)found++}}
+  }catch(e){}
+  done++;btn.textContent='Konum aranıyor '+done+'/'+missing.length;
+  await new Promise(resolve=>setTimeout(resolve,1100));
+ }
+ btn.disabled=false;btn.textContent='Adreslerden konum bul';toast(found+' adres için konum bulundu.');await loadAddresses();renderMap();
+}
+$('geocodeBtn').onclick=geocodeMissing;
 function openExternalMap(a){const dest=a.latitude!==null&&a.longitude!==null?String(a.latitude)+','+String(a.longitude):[a.address_text,a.neighborhood,'Türkiye'].filter(Boolean).join(', ');const provider=$('mapProvider').value||profile?.preferred_map||'osm';let url;if(provider==='google')url='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest);else if(provider==='yandex')url='https://yandex.com/maps/?text='+encodeURIComponent(dest);else url='https://www.openstreetmap.org/search?query='+encodeURIComponent(dest);window.open(url,'_blank','noopener,noreferrer')}
 
 $('manualDate').value=today();
