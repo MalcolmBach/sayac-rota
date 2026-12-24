@@ -96,6 +96,7 @@
   <button class="nav-btn" data-page="map"><span class="ico">⌖</span>Harita</button>
   <button class="nav-btn" data-page="addresses"><span class="ico">▤</span>Adreslerim</button>
   <button class="nav-btn" data-page="upload"><span class="ico">＋</span>Adres ekle</button>
+  <button class="nav-btn" data-page="calendar"><span class="ico">▦</span>Takvim</button>
   <button class="nav-btn" data-page="messages"><span class="ico">✉</span>Mesajlar</button>
   <div class="side-label" style="margin-top:14px">HESAP</div>
   <button class="nav-btn" data-page="profile"><span class="ico">◉</span>Profilim</button>
@@ -125,6 +126,12 @@
   </div>
   <div class="notice">Fotoğraf okuma tarayıcıda gerçekleştirilir. El yazısı, düşük çözünürlük ve eğik çekilmiş belgelerde sonuçlar hatalı olabilir; kaydetmeden önce adresleri kontrol et. Harici üretken yapay zekâ servisi veya ücretli API şu aşamada kullanılmıyor.</div>
 </section>
+
+<section class="page" id="page-calendar">
+  <div class="page-head"><div><h1>Çalışma takvimi</h1><p>Günlük adreslerini ve başlangıç / bitiş saatlerini gör.</p></div></div>
+  <div class="panel"><div class="between"><button class="btn ghost" id="prevCalendar">‹ Önceki</button><strong id="calendarLabel"></strong><button class="btn ghost" id="nextCalendar">Sonraki ›</button></div><div id="calendarGrid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:15px"></div><div class="small muted" style="margin-top:10px">Bir güne dokunarak o günün çalışma ve adres ayrıntılarını aç.</div></div>
+  <div class="panel"><h2 id="calendarDayLabel">Gün ayrıntısı</h2><div class="small muted" id="calendarWorkInfo"></div><div id="calendarDayAddresses" class="list" style="margin-top:12px"></div></div>
+</section>
 <section class="page" id="page-messages">
   <div class="page-head"><div><h1>Mesajlar</h1><p>Ekip arkadaşlarınla birebir iletişim kur.</p></div></div>
   <div class="chat-layout"><div class="chat-users" id="chatUsers"></div><div class="chat-main"><div class="chat-head" id="chatTitle">Mesajlaşmak için bir kişi seç</div><div class="chat-log" id="chatLog"><div class="muted small">Kişi listenden bir ekip arkadaşı seç.</div></div><div class="chat-compose"><input id="chatInput" placeholder="Mesajını yaz…" disabled><button class="btn" id="sendMessage" disabled>Gönder</button></div></div></div>
@@ -138,7 +145,7 @@
 </main>
 </div>
 <nav class="mobile-nav" id="mobileNav">
-<button class="active" data-page="home"><span>⌂</span>Özet</button><button data-page="map"><span>⌖</span>Harita</button><button data-page="upload"><span>＋</span>Ekle</button><button data-page="messages"><span>✉</span>Mesaj</button><button data-page="profile"><span>◉</span>Profil</button>
+<button class="active" data-page="home"><span>⌂</span>Özet</button><button data-page="map"><span>⌖</span>Harita</button><button data-page="upload"><span>＋</span>Ekle</button><button data-page="calendar"><span>▦</span>Takvim</button><button data-page="messages"><span>✉</span>Mesaj</button><button data-page="profile"><span>◉</span>Profil</button>
 </nav>
 </section>
 <div id="addressModal" class="modal hidden"><div class="modal-card"><div class="modal-head"><h2 id="detailTitle">Adres ayrıntısı</h2><button class="btn ghost" id="closeDetail">Kapat</button></div><div id="detailBody"></div></div></div>
@@ -154,7 +161,7 @@ const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmt=d=>d?new Date(d).toLocaleDateString('tr-TR',{day:'2-digit',month:'short',year:'numeric'}):'—';
 const time=d=>d?new Date(d).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'—';
-let sb=null,user=null,profile=null,addresses=[],routeFiles=[],profiles=[],workSessions=[],selectedAddress=null,selectedChat=null,leafletMap=null,markerLayer=null,chatChannel=null,ocrPhotoFiles=[],excelBook=null,excelMatrix=[],excelHeaders=[],presenceTimer=null;
+let sb=null,user=null,profile=null,addresses=[],routeFiles=[],profiles=[],workSessions=[],calendarMonth=new Date(),calendarSelectedDate=today(),selectedAddress=null,selectedChat=null,leafletMap=null,markerLayer=null,chatChannel=null,ocrPhotoFiles=[],excelBook=null,excelMatrix=[],excelHeaders=[],presenceTimer=null;
 function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').classList.add('hidden'),2800)}
 function msg(id,text,type=''){const el=$(id);el.textContent=text;el.className='auth-message '+type}
 function showAuth(which){['loginPanel','forgotPanel','resetPanel'].forEach(id=>$(id).classList.toggle('hidden',id!==which));$('authShell').classList.remove('hidden');$('appShell').classList.add('hidden')}
@@ -209,7 +216,7 @@ if(sb){
  sb.auth.getSession().then(({data})=>{if(data.session){user=data.session.user;enterApp()}});
 }
 $('logoutBtn').onclick=async()=>{await sb.auth.signOut();user=null;showAuth('loginPanel')};
-function switchPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='map')setTimeout(renderMap,100);if(page==='messages')loadChatUsers();if(page==='profile')fillProfile();window.scrollTo(0,0)}
+function switchPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='map')setTimeout(renderMap,100);if(page==='calendar')renderCalendar();if(page==='messages')loadChatUsers();if(page==='profile')fillProfile();window.scrollTo(0,0)}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>switchPage(b.dataset.page));
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>switchPage(b.dataset.go));
 async function enterApp(){
@@ -217,7 +224,7 @@ async function enterApp(){
  const {data:p,error}=await sb.from('profiles').select('*').eq('id',user.id).single();
  if(error){toast('Profil bilgisi alınamadı: '+error.message);return}profile=p;
  $('topUsername').textContent=profile.username;$('topGreeting').textContent='Merhaba, '+(profile.display_name||profile.username);$('topAvatar').textContent=(profile.display_name||profile.username||'R').slice(0,1).toLocaleUpperCase('tr');
- await Promise.all([loadAddresses(),loadProfiles(),loadRouteFiles(),loadWorkSessions()]);
+ await Promise.all([loadAddresses(),loadProfiles(),loadRouteFiles(),loadWorkSessions()]);renderCalendar();
  $('workDate').value=today();$('mapDate').value=today();$('ocrWorkDate').value=today();$('manualDate').value=today();
  startPresence();subscribeMessages();renderHome();fillProfile();switchPage('home');
 }
@@ -225,7 +232,7 @@ async function loadAddresses(){const {data,error}=await sb.from('addresses').sel
 async function loadProfiles(){const {data,error}=await sb.from('profiles').select('id,username,display_name,avatar_path,show_online,last_seen_at,preferred_map').order('username');if(!error){profiles=(data||[]).filter(p=>p.id!==user.id);renderChatUsers()}}
 async function loadRouteFiles(){const {data,error}=await sb.from('route_files').select('*').order('created_at',{ascending:false}).limit(500);if(!error)routeFiles=data||[]}
 function renderHome(){const items=addresses.filter(a=>a.work_date===($('workDate').value||today()));$('countAddresses').textContent=addresses.length;$('countPending').textContent=addresses.filter(a=>a.status==='Bekliyor').length;$('countDone').textContent=addresses.filter(a=>a.status!=='Bekliyor').length;$('countFiles').textContent=routeFiles.length;$('recentAddresses').innerHTML=addresses.slice(0,7).map(addressRow).join('')||'<div class="muted small">Henüz adres eklenmemiş.</div>';const day=workSessions.find(x=>x.work_date===($('workDate').value||today()));$('workLabel').textContent=day?.start_at?'Başlangıç '+time(day.start_at)+' · '+(day.end_at?'Bitiş '+time(day.end_at):'Devam ediyor'):'Bu gün için henüz saat kaydı yok.'}
-function addressRow(a){return '<div class="list-row"><div><strong>'+esc((a.neighborhood?a.neighborhood+' · ':'')+a.address_text)+'</strong><div class="sub">'+esc(a.work_date)+' · '+esc(a.status)+' · '+esc(a.meter_no||'')+'</div></div><button class="btn ghost" data-detail="'+a.id+'">Aç</button></div>'}
+function addressRow(a){return '<div class="list-row"><div><strong>'+esc((a.neighborhood?a.neighborhood+' · ':'')+a.address_text)+'</strong><div class="sub">'+esc(a.work_date)+' · '+esc(a.status)+' · '+esc(a.meter_no||'')+(a.visit_started_at?' · Ziyaret '+time(a.visit_started_at):'')+'</div></div><button class="btn ghost" data-detail="'+a.id+'">Aç</button></div>'}
 function renderAddresses(){const q=($('addressSearch').value||'').toLocaleLowerCase('tr');const filtered=addresses.filter(a=>(a.address_text+' '+a.neighborhood+' '+(a.meter_no||'')).toLocaleLowerCase('tr').includes(q));$('allAddresses').innerHTML=filtered.map(addressRow).join('')||'<div class="muted small">Adres bulunamadı.</div>'}
 $('addressSearch').oninput=renderAddresses;
 $('workDate').onchange=renderHome;
@@ -233,7 +240,17 @@ $('startWork').onclick=()=>saveWorkStamp('start_at');$('endWork').onclick=()=>sa
 async function loadWorkSessions(){const {data,error}=await sb.from('work_sessions').select('*').order('work_date',{ascending:false}).limit(400);if(!error)workSessions=data||[];renderHome()}\nasync function saveWorkStamp(field){const date=$('workDate').value||today();const existing=workSessions.find(x=>x.work_date===date)||{};const payload={user_id:user.id,work_date:date,...existing,[field]:new Date().toISOString()};const {error}=await sb.from('work_sessions').upsert(payload,{onConflict:'user_id,work_date'});if(error)toast(error.message);else{await loadWorkSessions();toast(field==='start_at'?'Başlangıç saati kaydedildi.':'Bitiş saati kaydedildi.')}}
 
 // The user's workday timestamps are private and kept separately from address visits.
-async function renderMap(){
+async 
+function renderCalendar(){
+ const y=calendarMonth.getFullYear(),m=calendarMonth.getMonth();$('calendarLabel').textContent=calendarMonth.toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+ const start=new Date(y,m,1),offset=(start.getDay()+6)%7,gridStart=new Date(y,m,1-offset),names=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];let out=names.map(n=>'<div style="text-align:center;color:var(--muted);font-size:11px;padding:6px">'+n+'</div>').join('');
+ for(let i=0;i<42;i++){const d=new Date(gridStart);d.setDate(gridStart.getDate()+i);const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');const count=addresses.filter(a=>a.work_date===key).length;const work=workSessions.find(x=>x.work_date===key);const selected=key===calendarSelectedDate;out+='<button data-caldate="'+key+'" style="min-height:64px;border:1px solid '+(selected?'var(--teal)':'var(--line)')+';border-radius:10px;background:'+(selected?'var(--teal-soft)':'#fff')+';padding:6px;text-align:left;color:var(--ink);opacity:'+(d.getMonth()===m?'1':'.35')+'"><strong style="font-size:12px">'+d.getDate()+'</strong>'+(count?'<div style="font-size:10px;color:var(--teal);font-weight:750">'+count+' adres</div>':'')+(work?.start_at?'<span style="display:block;width:6px;height:6px;border-radius:50%;background:#d18a2b;margin-top:3px"></span>':'')+'</button>'}
+ $('calendarGrid').innerHTML=out;const w=workSessions.find(x=>x.work_date===calendarSelectedDate);$('calendarDayLabel').textContent=fmt(calendarSelectedDate);$('calendarWorkInfo').textContent=w?.start_at?'Başlangıç '+time(w.start_at)+' · '+(w.end_at?'Bitiş '+time(w.end_at):'Devam ediyor'):'Çalışma saati kaydı yok.';const items=addresses.filter(a=>a.work_date===calendarSelectedDate);$('calendarDayAddresses').innerHTML=items.map(addressRow).join('')||'<div class="small muted">Bu gün için adres kaydı yok.</div>';
+}
+$('prevCalendar').onclick=()=>{calendarMonth.setMonth(calendarMonth.getMonth()-1);renderCalendar()};
+$('nextCalendar').onclick=()=>{calendarMonth.setMonth(calendarMonth.getMonth()+1);renderCalendar()};
+$('calendarGrid').addEventListener('click',e=>{const b=e.target.closest('[data-caldate]');if(b){calendarSelectedDate=b.dataset.caldate;renderCalendar()}});
+function renderMap(){
  if(!window.L)return;const date=$('mapDate').value||today();if(!leafletMap){leafletMap=L.map('mapCanvas').setView([40.19,29.06],12);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(leafletMap);markerLayer=L.layerGroup().addTo(leafletMap)}
  setTimeout(()=>leafletMap.invalidateSize(),100);markerLayer.clearLayers();const list=addresses.filter(a=>a.work_date===date);const located=list.filter(a=>a.latitude!==null&&a.longitude!==null&&Number.isFinite(Number(a.latitude))&&Number.isFinite(Number(a.longitude)));$('mapCount').textContent=located.length+' konum / '+list.length+' adres';$('mapAddressList').innerHTML=list.map(a=>'<div class="address-item" data-detail="'+a.id+'"><strong>'+esc(a.neighborhood+' '+a.address_text)+'</strong><div class="small muted">'+esc(a.status)+'</div></div>').join('')||'<div class="muted small">Bu tarihte adres yok.</div>';
  const bounds=[];located.forEach(a=>{const pt=[Number(a.latitude),Number(a.longitude)];bounds.push(pt);L.marker(pt).bindPopup('<b>'+esc(a.neighborhood)+'</b><br>'+esc(a.address_text)).addTo(markerLayer)});if(bounds.length)leafletMap.fitBounds(bounds,{padding:[25,25],maxZoom:16});
@@ -263,6 +280,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-detail]');
 async function openAddressDetail(id){const a=addresses.find(x=>x.id===id);if(!a)return;selectedAddress=a;$('detailTitle').textContent=a.neighborhood?a.neighborhood+' · '+a.address_text:a.address_text;const {data:notes}=await sb.from('address_notes').select('*').eq('address_id',id).order('created_at');let notesHtml='';for(const n of notes||[]){let photo='';if(n.photo_path){const {data}=await sb.storage.from('address-photos').createSignedUrl(n.photo_path,3600);if(data?.signedUrl)photo='<img class="photo-thumb" src="'+data.signedUrl+'" alt="Adres notu fotoğrafı">'}notesHtml+='<div class="list-row" style="display:block"><div>'+esc(n.body)+'</div>'+photo+'<div class="sub">'+fmt(n.created_at)+'</div></div>'}
  $('detailBody').innerHTML='<div class="grid2"><div><div class="small muted">Durum</div><select id="detailStatus" class="field"><option>Bekliyor</option><option>Okundu</option><option>Evde yok</option><option>Sayaç erişilemedi</option><option>Durum kodu tamamlandı</option></select></div><div><div class="small muted">Sayaç / referans no</div><strong>'+esc(a.meter_no||'—')+'</strong></div></div><div class="small muted" style="margin:12px 0 4px">Adres notları</div><div id="detailNotes" class="list">'+(notesHtml||'<div class="small muted">Henüz not yok.</div>')+'</div><div class="field"><label>Çalışan notu ekle</label><textarea id="newAddressNote" placeholder="Bu adresle ilgili ekip notunu yaz…"></textarea></div><div class="field"><label>Fotoğraf ekle</label><input id="notePhoto" type="file" accept="image/*"></div><div class="row"><button class="btn" id="saveNote">Notu paylaş</button><button class="btn ghost" id="saveStatus">Durumu güncelle</button><button class="btn line" id="openNav">Navigasyonu aç</button></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3 style="font-size:14px">Bu adresi ekip arkadaşıyla paylaş</h3><div class="row"><input id="shareUsername" placeholder="Kullanıcı adı" style="flex:1;min-width:160px;padding:10px;border:1px solid var(--line);border-radius:10px"><button class="btn ghost" id="shareAddress">Paylaş</button></div><div class="small muted" style="margin-top:7px">Paylaştığın kişi bu adresi ve bu adresin notlarını görebilir. Diğer adreslerine erişemez.</div>';
  $('detailStatus').value=a.status;
+ $('detailBody').insertAdjacentHTML('afterbegin','<div class="notice" style="margin-bottom:12px">Ziyaret: '+(a.visit_started_at?time(a.visit_started_at):'Başlamadı')+' · '+(a.visit_ended_at?time(a.visit_ended_at):'Bitmedi')+'</div>');
+ $('detailBody').querySelector('.row').insertAdjacentHTML('afterbegin','<button class="btn ghost" id="visitStart">Ziyarete başla</button><button class="btn ghost" id="visitEnd">Ziyareti bitir</button>');
+ $('visitStart').onclick=async()=>{const {error}=await sb.from('addresses').update({visit_started_at:new Date().toISOString(),status:a.status==='Bekliyor'?'Okundu':a.status,updated_at:new Date().toISOString()}).eq('id',id);if(error)toast(error.message);else{toast('Ziyaret başlangıcı kaydedildi.');await loadAddresses();openAddressDetail(id)}};
+ $('visitEnd').onclick=async()=>{const now=new Date().toISOString();const {error}=await sb.from('addresses').update({visit_started_at:a.visit_started_at||now,visit_ended_at:now,updated_at:now}).eq('id',id);if(error)toast(error.message);else{toast('Ziyaret bitişi kaydedildi.');await loadAddresses();openAddressDetail(id)}};
  $('closeDetail').onclick=()=>{$('addressModal').classList.add('hidden')};
  $('saveStatus').onclick=async()=>{const {error}=await sb.from('addresses').update({status:$('detailStatus').value,updated_at:new Date().toISOString()}).eq('id',id);if(error)toast(error.message);else{toast('Adres durumu güncellendi.');$('addressModal').classList.add('hidden');await loadAddresses()}};
  $('openNav').onclick=()=>openExternalMap(a);
