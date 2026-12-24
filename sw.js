@@ -1,7 +1,9 @@
 const CACHE='sayac-rota-v4';
-const CORE=['./','./index.html','./manifest.webmanifest','./icon.svg'];
+const CORE=['./','./index.html','./manifest.webmanifest','./icon.svg','./supabase-config.js'];
 const LIBRARIES=[
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
   'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',
+  'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
 ];
