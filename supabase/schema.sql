@@ -296,7 +296,9 @@ grant select, insert, update, delete on public.route_files to authenticated;
 grant select, insert, update, delete on public.addresses to authenticated;
 grant select, insert, delete on public.address_shares to authenticated;
 grant select, insert, update, delete on public.address_notes to authenticated;
-grant select, insert, update on public.messages to authenticated;
+revoke update on public.messages from authenticated;
+grant select, insert on public.messages to authenticated;
+grant update (read_at) on public.messages to authenticated;
 grant select, insert, update on public.work_sessions to authenticated;
 
 grant execute on function public.is_admin() to authenticated;
