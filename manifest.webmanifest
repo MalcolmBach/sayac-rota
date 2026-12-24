@@ -1,0 +1,10 @@
+{
+  "name": "Sayaç Rota Defteri",
+  "short_name": "Sayaç Rota",
+  "description": "Sayaç dosyası, adres, harita ve çalışma saati takibi",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f7",
+  "theme_color": "#102b36",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
