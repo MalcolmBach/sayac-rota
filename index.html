@@ -237,10 +237,10 @@ function renderAddresses(){const q=($('addressSearch').value||'').toLocaleLowerC
 $('addressSearch').oninput=renderAddresses;
 $('workDate').onchange=renderHome;
 $('startWork').onclick=()=>saveWorkStamp('start_at');$('endWork').onclick=()=>saveWorkStamp('end_at');
-async function loadWorkSessions(){const {data,error}=await sb.from('work_sessions').select('*').order('work_date',{ascending:false}).limit(400);if(!error)workSessions=data||[];renderHome()}\nasync function saveWorkStamp(field){const date=$('workDate').value||today();const existing=workSessions.find(x=>x.work_date===date)||{};const payload={user_id:user.id,work_date:date,...existing,[field]:new Date().toISOString()};const {error}=await sb.from('work_sessions').upsert(payload,{onConflict:'user_id,work_date'});if(error)toast(error.message);else{await loadWorkSessions();toast(field==='start_at'?'Başlangıç saati kaydedildi.':'Bitiş saati kaydedildi.')}}
+async function loadWorkSessions(){const {data,error}=await sb.from('work_sessions').select('*').order('work_date',{ascending:false}).limit(400);if(!error)workSessions=data||[];renderHome()}
+async function saveWorkStamp(field){const date=$('workDate').value||today();const existing=workSessions.find(x=>x.work_date===date)||{};const payload={user_id:user.id,work_date:date,...existing,[field]:new Date().toISOString()};const {error}=await sb.from('work_sessions').upsert(payload,{onConflict:'user_id,work_date'});if(error)toast(error.message);else{await loadWorkSessions();toast(field==='start_at'?'Başlangıç saati kaydedildi.':'Bitiş saati kaydedildi.')}}
 
 // The user's workday timestamps are private and kept separately from address visits.
-async 
 function renderCalendar(){
  const y=calendarMonth.getFullYear(),m=calendarMonth.getMonth();$('calendarLabel').textContent=calendarMonth.toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
  const start=new Date(y,m,1),offset=(start.getDay()+6)%7,gridStart=new Date(y,m,1-offset),names=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];let out=names.map(n=>'<div style="text-align:center;color:var(--muted);font-size:11px;padding:6px">'+n+'</div>').join('');
