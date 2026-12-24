@@ -93,7 +93,7 @@ function rawPut(store,obj){return new Promise((res,rej)=>{const tx=db.transactio
 function rawDel(store,key){return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');tx.objectStore(store).delete(key);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
 function base64(bytes){let s='';for(const b of new Uint8Array(bytes))s+=String.fromCharCode(b);return btoa(s)}
 function unbase64(value){return Uint8Array.from(atob(value),c=>c.charCodeAt(0))}
-const PBKDF2_ITERATIONS=310000;
+const PBKDF2_ITERATIONS=600000;
 const VERIFY_TEXT='SAYAC_ROTA_PIN_CHECK_v1';
 async function deriveKey(pin,salt,iterations=PBKDF2_ITERATIONS){const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function encryptTextWith(text,key){const iv=crypto.getRandomValues(new Uint8Array(12));const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text));return {iv:base64(iv),cipher:base64(data)}}
