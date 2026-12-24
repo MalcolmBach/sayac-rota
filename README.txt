@@ -1,36 +1,46 @@
-SAYAÇ ROTA DEFTERİ — MVP
+ROTA DEFTERİ — ÇOK KULLANICILI SÜRÜM
 
-Neler var?
-- Excel (.xlsx/.xls), CSV ve TXT dosyası içe aktarma
-- Kolon eşleştirme: adres, mahalle, sayaç numarası, enlem, boylam
-- Aynı tarihteki farklı dosyaları birleştirerek tek haritada gösterme
-- Günlük çalışma başlangıç/bitiş saatleri
-- Adres bazında ziyaret saati ve durum kaydı
-- Takvim, dosya arama, elle adres ekleme
-- PIN ile uygulama kilidi; 5 dakika işlem yapılmazsa otomatik kilitleme
-- IndexedDB içindeki kayıtları AES-256-GCM ile cihazda şifreli saklama
-- Şifreli yedek dışa aktarma ve PIN ile geri yükleme
-- Aynı tarayıcıda son 10 şifreli yerel geri dönüş noktası
-- Uygulama dosyalarını, Excel ve Leaflet kitaplıklarını servis çalışanıyla önbelleğe alma
+UYGULAMA ÖZELLİKLERİ
+- Kullanıcı adı ve şifreyle giriş; Gmail adresi ile doğrulama ve şifre kurtarma
+- Beni hatırla seçeneği
+- Her kullanıcıya ait kişisel profil ve isteğe bağlı çevrimiçi görünürlük
+- Kullanıcıya özel adres listesi ve harita verileri
+- Adresin seçilen çalışanla açıkça paylaşılması; paylaşılan adrese ortak not ekleme
+- Fotoğraftan tarayıcı içinde OCR metin tanıma ve adres satırı önerileri
+- Excel / CSV içe aktarma ve manuel adres ekleme
+- Adrese fotoğraflı not ekleme
+- Birebir ekip mesajlaşması
+- Harita: uygulama içi OpenStreetMap; navigasyon Google Maps veya Yandex Maps'te açılabilir
+- Çalışma başlangıç ve bitiş saati
 
-KURULUM (ücretsiz statik yayın)
-1) ZIP içeriğini bir klasöre çıkar.
-2) GitHub'da yeni bir repository oluştur. Kodun herkese açık olacağını unutma; bu klasöre gerçek müşteri adresi/verisi koyma.
-3) Bu klasördeki dört dosyayı (index.html, manifest.webmanifest, icon.svg, sw.js) repository'nin ana dizinine yükle.
-4) Repository > Settings > Pages > Build and deployment bölümünde Deploy from a branch seç; branch olarak main ve /(root) seçip kaydet.
-5) GitHub Pages'in verdiği HTTPS bağlantısını Android telefonda Chrome ile aç.
-6) Chrome menüsünden “Ana ekrana ekle” veya “Uygulamayı yükle” seçeneğini kullan.
-7) Uygulamayı ilk kez çevrimiçiyken aç; servis çalışanı uygulamayı ve Excel/harita kitaplıklarını önbelleğe alır. Adres listesi, ziyaret kaydı ve takvim temel işlemleri daha sonra çevrimdışı çalışabilir. Harita karoları ve adreslerden konum arama internet gerektirir.
+GÜVENLİK TASARIMI
+- Kullanıcı kimlik doğrulaması Supabase Auth üzerinden yapılır.
+- Adres, dosya, not, fotoğraf, mesaj ve çalışma saati erişimi veritabanı RLS politikalarıyla korunur.
+- Bir kullanıcı varsayılan olarak yalnızca kendi adreslerini görür. Adres sahibi açıkça paylaşırsa seçilen çalışan o adresi ve notlarını görebilir.
+- Admin rolü veritabanında tanımlıdır; admin tüm kayıtları okuyabilir. Admin ekranı bu aşamada eklenmemiştir.
+- Kurtarma e-postası ve hesap özel bilgileri herkese açık profil tablosunda tutulmaz.
+- Service role anahtarı kesinlikle tarayıcıya veya GitHub'a eklenmemelidir.
 
-ÖNEMLİ VERİ GÜVENLİĞİ
-- Bu MVP verileri tarayıcıdaki IndexedDB içinde, o cihazda ve o tarayıcıda tutar. Hesapla giriş / bulut eşitleme yoktur.
-- İlk açılışta en az 8 rakamlı bir PIN belirle. Bu PIN aynı cihazdaki dosya ve adres kayıtlarını şifreler; 5 dakika işlem yapılmazsa uygulama kilitlenir.
-- PIN unutulursa yerel şifreli kayıtları açmak mümkün değildir. PIN’i güvenli sakla ve Kayıtlar bölümünden düzenli olarak şifreli yedek indir.
-- Otomatik yerel yedekler yalnızca aynı tarayıcı/cihazda geri dönüş sağlar; telefon arızasına veya tarayıcı verisinin silinmesine karşı koruma değildir. Dışa aktarılan şifreli yedeği ayrı yerde sakla.
-- Tarayıcı verisini silmek veya cihazı değiştirmek yerel kayıtları kaybettirebilir. Yeni cihazda yedek dosyasını PIN’inle geri yükle.
-- Uygulamanın kodu GitHub Pages'te herkese açık olabilir; iş dosyalarını veya müşteri verilerini GitHub'a yükleme.
-- Adreslerden konum bul özelliği, seçili adresteki mahalle/adres metnini OpenStreetMap Nominatim servisine gönderir. Kurum izni yoksa kullanma. Dosyanda enlem-boylam sütunu bulunması daha güvenlidir.
-- Aksa Gaz'ın resmi uygulaması değildir. İşverenin bilgi güvenliği, KVKK, saha ve veri saklama kuralları onaylanmadan gerçek müşteri verisi kullanma.
+KURULUM
+1. Supabase'de ücretsiz bir proje oluştur.
+2. Supabase Dashboard > SQL Editor bölümünde supabase/schema.sql dosyasının tamamını çalıştır.
+3. Supabase Dashboard > Edge Functions bölümünde username-login adlı function oluştur. Kodunu supabase/functions/username-login/index.ts dosyasından al. Function için JWT verification kapalı olmalıdır; bu endpoint, kullanıcı adıyla oturum açma köprüsüdür ve parolayı Supabase Auth doğrular.
+4. Function secrets içinde SUPABASE_URL, SUPABASE_ANON_KEY ve SUPABASE_SERVICE_ROLE_KEY değişkenlerinin bulunduğunu doğrula. Supabase'in otomatik sağladığı değerler yoksa Project Settings > API ekranından yalnızca Function secrets alanına ekle. Service role key'i asla istemci tarafına koyma.
+5. Authentication > URL Configuration bölümünde Site URL olarak https://malcolmbach.github.io/sayac-rota/ ve Redirect URLs listesine aynı adresi ekle.
+6. supabase-config.js dosyasını aç. url alanına Project URL, publishableKey alanına Publishable (anon) key değerini yaz. Service role key kullanma.
+7. Değişikliği GitHub'a commit et. Uygulama https://malcolmbach.github.io/sayac-rota/ adresinde yayınlanır.
+8. İlk kullanıcı hesabını oluştur ve Gmail doğrulama bağlantısını aç. Sonra kullanıcı adı ve şifrenle giriş yap.
+9. Admin belirlemek için hesabın oluşturulduktan sonra SQL Editor'da aşağıdaki sorguda kullanıcı adını değiştirip çalıştır:
+   update public.profiles set role = 'admin' where username = 'KULLANICI_ADI';
 
-GELİŞTİRME NOTU
-Bu uygulama güvenlik incelemesinden geçmiş veya kurumsal onaylı bir sistem değildir. İstemci tarafı PIN/şifreleme, cihaz kaybı, zararlı yazılım, ekran görüntüsü, tarayıcı açık oturumu veya barındırma/CDN tedarik zinciri risklerini ortadan kaldırmaz. Uygulama, tarayıcı kökeni (GitHub Pages URL'si) değişmeden güncellendiğinde IndexedDB verisi aynı tarayıcıda kalır. Büyük sürüm değişikliklerinden önce mutlaka yedek al. Birden fazla cihaz arasında senkronizasyon istenirse yetkilendirme, erişim kontrolü, şifreleme ve kurumsal onay içeren ayrı bir sunucu tasarımı gerekir.
+FOTOĞRAF TANIMA
+Fotoğraflardaki yazılar tarayıcıda Tesseract OCR ile okunur; uygun görünen satırlar adres adayı olarak listelenir. Bu sürüm harici üretken yapay zekâya fotoğraf göndermez. El yazısı ve düşük kaliteli görüntülerde sonuçlar kontrol edilmelidir. Üretken yapay zekâ ile adres doğrulama daha sonra, API erişimi ve maliyeti netleştirilerek eklenebilir.
+
+HARİTA
+Uygulama içi harita OpenStreetMap katmanını kullanır. Google Maps ve Yandex Maps seçenekleri navigasyon bağlantısı olarak açılır. Google'ın yerleşik Maps JavaScript API'si API anahtarı ve faturalandırma yapılandırması gerektirir; bu nedenle ilk sürümde ücretli anahtar zorunlu kılınmamıştır.
+
+SINIRLAR
+- Supabase Free planında veritabanı ve dosya depolama kotası sınırlıdır; ücretsiz projeler bir hafta etkinlik olmazsa duraklatılabilir. Ücretsiz planda otomatik veritabanı yedekleri bulunmaz. Önemli kullanım için ayrıca yedekleme planı gereklidir.
+- Bu uygulama bağımsız bir ekip çalışma aracıdır. Gerçek kişi adresleri, fotoğraflar ve mesajlar işlenmeden önce geçerli veri koruma yükümlülükleri ve kullanıcıların bilgilendirilmesi dikkate alınmalıdır.
+- Şifreler uygulama veritabanında düz metin tutulmaz; Supabase Auth tarafından doğrulanır.
+- Admin ekranı daha sonraki aşamada geliştirilecektir.
