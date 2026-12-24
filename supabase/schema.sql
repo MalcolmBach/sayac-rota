@@ -32,6 +32,19 @@ create table if not exists public.route_files (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.work_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  work_date date not null,
+  start_at timestamptz,
+  end_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(user_id, work_date),
+  check (end_at is null or start_at is not null)
+);
+create index if not exists work_sessions_user_date_idx on public.work_sessions(user_id, work_date desc);
+
 create table if not exists public.addresses (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
@@ -155,6 +168,7 @@ for each row execute procedure public.handle_new_user();
 alter table public.profiles enable row level security;
 alter table public.private_profiles enable row level security;
 alter table public.route_files enable row level security;
+alter table public.work_sessions enable row level security;
 alter table public.addresses enable row level security;
 alter table public.address_shares enable row level security;
 alter table public.address_notes enable row level security;
@@ -187,6 +201,12 @@ create policy "route file owner or admin"
 on public.route_files for all to authenticated
 using (owner_id = auth.uid() or public.is_admin())
 with check (owner_id = auth.uid() or public.is_admin());
+
+drop policy if exists "work sessions owner or admin" on public.work_sessions;
+create policy "work sessions owner or admin"
+on public.work_sessions for all to authenticated
+using (user_id = auth.uid() or public.is_admin())
+with check (user_id = auth.uid() or public.is_admin());
 
 drop policy if exists "address owner shared user or admin read" on public.addresses;
 create policy "address owner shared user or admin read"
@@ -277,6 +297,7 @@ grant select, insert, update, delete on public.addresses to authenticated;
 grant select, insert, delete on public.address_shares to authenticated;
 grant select, insert, update, delete on public.address_notes to authenticated;
 grant select, insert, update on public.messages to authenticated;
+grant select, insert, update on public.work_sessions to authenticated;
 
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.can_access_address(uuid) to authenticated;
