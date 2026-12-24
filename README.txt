@@ -26,11 +26,12 @@ KURULUM
 2. Supabase Dashboard > SQL Editor bölümünde supabase/schema.sql dosyasının tamamını çalıştır.
 3. Supabase Dashboard > Edge Functions bölümünde username-login adlı function oluştur. Kodunu supabase/functions/username-login/index.ts dosyasından al. Function için JWT verification kapalı olmalıdır; bu endpoint, kullanıcı adıyla oturum açma köprüsüdür ve parolayı Supabase Auth doğrular.
 4. Function secrets içinde SUPABASE_URL, SUPABASE_ANON_KEY ve SUPABASE_SERVICE_ROLE_KEY değişkenlerinin bulunduğunu doğrula. Supabase'in otomatik sağladığı değerler yoksa Project Settings > API ekranından yalnızca Function secrets alanına ekle. Service role key'i asla istemci tarafına koyma.
-5. Authentication > URL Configuration bölümünde Site URL olarak https://malcolmbach.github.io/sayac-rota/ ve Redirect URLs listesine aynı adresi ekle.
-6. supabase-config.js dosyasını aç. url alanına Project URL, publishableKey alanına Publishable (anon) key değerini yaz. Service role key kullanma.
-7. Değişikliği GitHub'a commit et. Uygulama https://malcolmbach.github.io/sayac-rota/ adresinde yayınlanır.
-8. İlk kullanıcı hesabını oluştur ve Gmail doğrulama bağlantısını aç. Sonra kullanıcı adı ve şifrenle giriş yap.
-9. Admin belirlemek için hesabın oluşturulduktan sonra SQL Editor'da aşağıdaki sorguda kullanıcı adını değiştirip çalıştır:
+5. Authentication > SMTP Settings bölümüne özel SMTP sağlayıcısı ekle. Supabase'in varsayılan e-posta hizmeti yalnızca proje ekibi adreslerine gönderir ve saatte 2 e-posta ile sınırlıdır; çalışanların Gmail doğrulama ve kurtarma e-postaları için özel SMTP gerekir.
+6. Authentication > URL Configuration bölümünde Site URL olarak https://malcolmbach.github.io/sayac-rota/ ve Redirect URLs listesine aynı adresi ekle.
+7. supabase-config.js dosyasını aç. url alanına Project URL, publishableKey alanına Publishable (anon) key değerini yaz. Service role key kullanma.
+8. Değişikliği GitHub'a commit et. Uygulama https://malcolmbach.github.io/sayac-rota/ adresinde yayınlanır.
+9. İlk kullanıcı hesabını oluştur ve Gmail doğrulama bağlantısını aç. Sonra kullanıcı adı ve şifrenle giriş yap.
+10. Admin belirlemek için hesabın oluşturulduktan sonra SQL Editor'da aşağıdaki sorguda kullanıcı adını değiştirip çalıştır:
    update public.profiles set role = 'admin' where username = 'KULLANICI_ADI';
 
 FOTOĞRAF TANIMA
