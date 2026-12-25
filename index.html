@@ -176,7 +176,7 @@ function authStorage(){
 const cfg=window.SAYAC_SUPABASE_CONFIG||{};
 const configured=cfg.url?.startsWith('https://')&&!cfg.url.includes('YOUR_PROJECT_REF')&&cfg.publishableKey&&!cfg.publishableKey.includes('YOUR_SUPABASE');
 if(!window.supabase||!configured){
- showAuth('login');
+ showAuth('loginPanel');
  $('authMessage').textContent='Hesap sistemi henüz bağlanmadı. Kurulum için Supabase projesi ve yapılandırma dosyası gerekiyor.';
 } else {
  sb=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:authStorage()}});
