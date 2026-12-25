@@ -1,4 +1,4 @@
-const CACHE='sayac-rota-v9';
+const CACHE='sayac-rota-v10';
 const CORE=['./','./index.html','./manifest.webmanifest','./icon.svg','./supabase-config.js'];
 const LIBRARIES=[
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
