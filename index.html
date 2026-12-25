@@ -58,11 +58,11 @@
           <button class="btn block" id="loginBtn">Giriş yap</button>
         </div>
         <div id="signupFields" class="hidden">
-          <div class="field"><label>Kullanıcı adı</label><input id="signupUsername" autocomplete="username" placeholder="en az 3 karakter"></div>
-          <div class="field"><label>Ad soyad / görünen ad</label><input id="signupName" autocomplete="name" placeholder="Profilinde görünecek ad"></div>
-          <div class="field"><label>Gmail / kurtarma e-postası</label><input id="signupEmail" type="email" autocomplete="email" placeholder="ornek@gmail.com"></div>
-          <div class="field"><label>Şifre</label><input id="signupPassword" type="password" autocomplete="new-password" placeholder="En az 8 karakter"></div>
-          <div class="field"><label>Şifre tekrar</label><input id="signupPassword2" type="password" autocomplete="new-password" placeholder="Şifreni tekrar yaz"></div>
+          <div class="field"><label>Kullanıcı adı</label><input id="signupUsername" autocomplete="username" placeholder="en az 3 karakter" required minlength="3" maxlength="24"></div>
+          <div class="field"><label>Ad soyad / görünen ad</label><input id="signupName" autocomplete="name" placeholder="Profilinde görünecek ad" required maxlength="80"></div>
+          <div class="field"><label>Gmail / kurtarma e-postası</label><input id="signupEmail" type="email" autocomplete="email" placeholder="ornek@gmail.com" required></div>
+          <div class="field"><label>Şifre</label><input id="signupPassword" type="password" autocomplete="new-password" placeholder="En az 8 karakter" required minlength="8"></div>
+          <div class="field"><label>Şifre tekrar</label><input id="signupPassword2" type="password" autocomplete="new-password" placeholder="Şifreni tekrar yaz" required minlength="8"></div>
           <div class="notice">E-posta adresin hesap doğrulama ve şifre kurtarma için kullanılır. Diğer çalışanlara gösterilmez.</div>
           <button class="btn block" id="signupBtn" style="margin-top:15px">Hesap oluştur</button>
         </div>
@@ -187,7 +187,9 @@ $('forgotOpen').onclick=()=>showAuth('forgotPanel');$('backLogin').onclick=()=>s
 $('sendRecovery').onclick=async()=>{if(!sb)return;const email=$('recoverEmail').value.trim();if(!email){msg('recoveryMessage','Gmail adresini yaz.','error');return}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});msg('recoveryMessage',error?error.message:'Adres kayıtlıysa şifre yenileme bağlantısı gönderildi.','ok')};
 $('saveNewPassword').onclick=async()=>{const a=$('newPassword').value,b=$('newPassword2').value;if(a.length<8||a!==b){msg('resetMessage','Şifreler aynı olmalı ve en az 8 karakter içermeli.','error');return}const {error}=await sb.auth.updateUser({password:a});if(error)msg('resetMessage',error.message,'error');else{msg('resetMessage','Şifren güncellendi.','ok');await sb.auth.signOut();history.replaceState(null,'',location.pathname);recoveryMode=false;setTimeout(()=>showAuth('loginPanel'),900)}};
 $('signupBtn').onclick=async()=>{
- if(!sb)return;const username=$('signupUsername').value.trim().toLowerCase(),display_name=$('signupName').value.trim(),email=$('signupEmail').value.trim(),password=$('signupPassword').value,password2=$('signupPassword2').value;
+ const username=$('signupUsername').value.trim().toLowerCase(),display_name=$('signupName').value.trim(),email=$('signupEmail').value.trim(),password=$('signupPassword').value,password2=$('signupPassword2').value;
+ if(!username||!display_name||!email||!password||!password2){msg('authMessage','Hesap oluşturmak için bütün alanları doldurmalısın.','error');return}
+ if(!sb){msg('authMessage','Hesap sistemi henüz bağlanmadı. Supabase kurulumu tamamlanınca hesap oluşturma açılacak. Şu anda hiçbir bilgi kaydedilmiyor.','error');return}
  if(!/^[a-z0-9_.-]{3,24}$/.test(username)){msg('authMessage','Kullanıcı adı 3–24 karakter olmalı; İngilizce harf, rakam, nokta, tire veya alt çizgi kullan.','error');return}
  if(!email||!email.includes('@gmail.com')){msg('authMessage','Kurtarma için Gmail adresi gir.','error');return}
  if(password.length<8||password!==password2){msg('authMessage','Şifreler eşleşmeli ve en az 8 karakter olmalı.','error');return}
@@ -196,8 +198,9 @@ $('signupBtn').onclick=async()=>{
  msg('authMessage','Hesabın oluşturuldu. Gmail gelen kutuna gelen doğrulama bağlantısını aç, sonra kullanıcı adınla giriş yap.','ok');
 };
 $('loginBtn').onclick=async()=>{
- if(!sb)return;const username=$('loginUsername').value.trim().toLowerCase(),password=$('loginPassword').value;
+ const username=$('loginUsername').value.trim().toLowerCase(),password=$('loginPassword').value;
  if(!username||!password){msg('authMessage','Kullanıcı adı ve şifre gerekli.','error');return}
+ if(!sb){msg('authMessage','Giriş sistemi henüz bağlanmadı. Supabase kurulumu tamamlanınca giriş yapabileceksin.','error');return}
  const remember=$('rememberMe').checked;localStorage.setItem('sayac-remember',remember?'1':'0');
  $('loginBtn').disabled=true;msg('authMessage','Giriş kontrol ediliyor…');
  const {data,error}=await sb.functions.invoke('username-login',{body:{username,password}});
