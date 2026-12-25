@@ -176,8 +176,17 @@ function authStorage(){
 const cfg=window.SAYAC_SUPABASE_CONFIG||{};
 const configured=cfg.url?.startsWith('https://')&&!cfg.url.includes('YOUR_PROJECT_REF')&&cfg.publishableKey&&!cfg.publishableKey.includes('YOUR_SUPABASE');
 if(!window.supabase||!configured){
- showAuth('loginPanel');
- $('authMessage').textContent='Hesap sistemi henüz bağlanmadı. Kurulum için Supabase projesi ve yapılandırma dosyası gerekiyor.';
+ // Temporary local preview mode: no account is created and no cloud data is read or written.
+ user={id:'local-preview',email:'preview@local.invalid'};
+ profile={id:'local-preview',username:'önizleme',display_name:'Önizleme',show_online:false,preferred_map:'osm'};
+ addresses=[];profiles=[];routeFiles=[];workSessions=[];
+ showApp();
+ $('topUsername').textContent='Önizleme';$('topGreeting').textContent='Yerel önizleme modu';$('topAvatar').textContent='Ö';
+ $('logoutBtn').classList.add('hidden');
+ $('topGreeting').textContent='Yerel önizleme · Veriler kaydedilmez';
+ $('workDate').value=today();$('mapDate').value=today();$('ocrWorkDate').value=today();$('manualDate').value=today();
+ $('appShell').insertAdjacentHTML('afterbegin','<div id="previewNotice" style="position:sticky;top:0;z-index:1000;background:#fff4d6;color:#694b00;border-bottom:1px solid #ead18a;padding:10px 16px;text-align:center;font-size:13px;font-weight:650">Önizleme modu: Hesap ve Supabase bağlantısı kurulmadı. Bu modda veriler buluta kaydedilmez; kayıt ve mesajlaşma işlemleri etkin değildir.</div>');
+ renderHome();renderAddresses();renderCalendar();fillProfile();switchPage('home');
 } else {
  sb=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:authStorage()}});
 }
